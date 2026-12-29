@@ -35,11 +35,12 @@ final class Bridge: NSObject {
         center.addObserver(self, selector: #selector(sleepNow), name: NSWorkspace.willSleepNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(stop), name: NSApplication.willTerminateNotification, object: nil)
-        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self = self, self.streaming,
-                  ProcessInfo.processInfo.systemUptime - self.latest > 2 else { return }
-            self.offline("No reports")
-        }
+        Timer.scheduledTimer(timeInterval: 1, target: self, selector: #selector(checkReports), userInfo: nil, repeats: true)
+    }
+
+    @objc private func checkReports() {
+        guard streaming, ProcessInfo.processInfo.systemUptime - latest > 2 else { return }
+        offline("No reports")
     }
 
     private func notify() {

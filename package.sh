@@ -11,13 +11,13 @@ pkgbuild --analyze --root "$stage/root" "$stage/components.plist"
 plutil -replace 0.BundleIsRelocatable -bool false "$stage/components.plist"
 pkgbuild --root "$stage/root" --install-location /Applications \
     --component-plist "$stage/components.plist" --identifier io.github.jsalexjs.keytar.pkg \
-    --version 2.2.5 --ownership recommended "$stage/KeytarComponent.pkg"
+    --version 2.3.6 --ownership recommended "$stage/KeytarComponent.pkg"
 cat > "$stage/resources/Welcome.txt" <<'TEXT'
-Keytar 2.2
+Keytar 2.3
 
 Play a wireless game keyboard through your Mac’s MIDI instruments.
 
-This installer places Keytar in the main Applications folder. It runs on Intel Macs with macOS 10.12 or later and Apple silicon Macs with macOS 11 or later.
+This installer places Keytar in the main Applications folder. It runs on Intel Macs with macOS 10.10 or later and Apple silicon Macs with macOS 11 or later.
 
 Quit Keytar before continuing. If you already have a copy in your personal Applications folder, it will remain there. Launch only one copy at a time.
 TEXT
@@ -32,17 +32,17 @@ Use − and + to shift octaves. Slide on the touch strip to bend pitch and lift 
 TEXT
 cat > "$stage/Distribution.xml" <<XML
 <installer-gui-script minSpecVersion="2">
-  <title>Keytar 2.2</title>
+  <title>Keytar 2.3</title>
   <welcome file="Welcome.txt"/>
   <conclusion file="Finish.txt"/>
   <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64"/>
   <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
-  <volume-check><allowed-os-versions><os-version min="10.12"/></allowed-os-versions></volume-check>
+  <volume-check><allowed-os-versions><os-version min="10.10"/></allowed-os-versions></volume-check>
   <choices-outline><line choice="keytar"/></choices-outline>
   <choice id="keytar" title="Keytar" visible="false"><pkg-ref id="io.github.jsalexjs.keytar.pkg"/></choice>
-  <pkg-ref id="io.github.jsalexjs.keytar.pkg" version="2.2.5" onConclusion="none">KeytarComponent.pkg</pkg-ref>
+  <pkg-ref id="io.github.jsalexjs.keytar.pkg" version="2.3.6" onConclusion="none">KeytarComponent.pkg</pkg-ref>
 </installer-gui-script>
 XML
 productbuild --distribution "$stage/Distribution.xml" --resources "$stage/resources" \
-    --package-path "$stage" "$out/Keytar-2.2-universal.pkg"
-ditto -c -k --norsrc --noextattr --keepParent "$stage/root/Keytar.app" "$out/Keytar-2.2-universal.zip"
+    --package-path "$stage" "$out/Keytar-2.3-universal.pkg"
+ditto -c -k --norsrc --noextattr --keepParent "$stage/root/Keytar.app" "$out/Keytar-2.3-universal.zip"

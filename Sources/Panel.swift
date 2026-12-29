@@ -13,9 +13,9 @@ final class Panel: NSViewController {
     private let octave = label(digits: true)
     private let stepper = NSStepper()
     private let bend = label(color: .secondaryLabelColor, digits: true)
-    private let help = NSTextField(wrappingLabelWithString: "")
-    private lazy var reset = NSButton(title: "Reset", target: self, action: #selector(resetOctave))
-    private lazy var fixed = NSButton(checkboxWithTitle: "Fixed velocity (100)", target: self, action: #selector(toggleFixed))
+    private let help = label(color: .secondaryLabelColor)
+    private lazy var reset = Panel.button("Reset", target: self, action: #selector(resetOctave))
+    private lazy var fixed = Panel.button("Fixed velocity (100)", target: self, action: #selector(toggleFixed), checkbox: true)
 
     init(model: Bridge) {
         self.model = model
@@ -25,10 +25,39 @@ final class Panel: NSViewController {
     required init?(coder: NSCoder) { return nil }
 
     private static func label(_ text: String = "", color: NSColor = .labelColor, digits: Bool = false) -> NSTextField {
-        let field = NSTextField(labelWithString: text)
+        let field = NSTextField()
+        field.stringValue = text
+        field.isEditable = false
+        field.isSelectable = false
+        field.isBordered = false
+        field.drawsBackground = false
         field.textColor = color
-        if digits { field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular) }
+        field.font = .systemFont(ofSize: NSFont.systemFontSize)
+        if digits, #available(macOS 10.11, *) {
+            field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        }
         return field
+    }
+
+    private static func button(_ title: String, target: AnyObject?, action: Selector, checkbox: Bool = false) -> NSButton {
+        let button = NSButton()
+        button.title = title
+        button.target = target
+        button.action = action
+        button.setButtonType(checkbox ? .switch : .momentaryPushIn)
+        if !checkbox { button.bezelStyle = .rounded }
+        return button
+    }
+
+    // Layout anchors do not exist before macOS 10.11.
+    private func size(_ view: NSView, _ attribute: NSLayoutConstraint.Attribute, _ value: CGFloat) {
+        NSLayoutConstraint(item: view, attribute: attribute, relatedBy: .equal, toItem: nil,
+                           attribute: .notAnAttribute, multiplier: 1, constant: value).isActive = true
+    }
+
+    private func pin(_ view: NSView, to other: NSView, _ attribute: NSLayoutConstraint.Attribute, _ value: CGFloat) {
+        NSLayoutConstraint(item: view, attribute: attribute, relatedBy: .equal, toItem: other,
+                           attribute: attribute, multiplier: 1, constant: value).isActive = true
     }
 
     // Places the first views on the left and the rest on the right.
@@ -39,14 +68,14 @@ final class Panel: NSViewController {
         stack.spacing = 8
         left.forEach { stack.addView($0, in: .leading) }
         right.forEach { stack.addView($0, in: .trailing) }
-        stack.widthAnchor.constraint(equalToConstant: width ?? self.width).isActive = true
+        size(stack, .width, width ?? self.width)
         return stack
     }
 
     override func loadView() {
         let title = Panel.label("Keytar")
         title.font = .boldSystemFont(ofSize: 17)
-        let reconnect = NSButton(title: "Reconnect", target: model, action: #selector(Bridge.restart))
+        let reconnect = Panel.button("Reconnect", target: model, action: #selector(Bridge.restart))
         stepper.minValue = -4
         stepper.maxValue = 4
         stepper.valueWraps = false
@@ -61,25 +90,23 @@ final class Panel: NSViewController {
         keys.spacing = 10
         keys.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(keys)
-        NSLayoutConstraint.activate([
-            piano.widthAnchor.constraint(equalToConstant: width - 24),
-            piano.heightAnchor.constraint(equalToConstant: 62),
-            card.widthAnchor.constraint(equalToConstant: width),
-            keys.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 12),
-            keys.topAnchor.constraint(equalTo: card.topAnchor, constant: 12),
-            keys.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -12),
-        ])
+        size(piano, .width, width - 24)
+        size(piano, .height, 62)
+        size(card, .width, width)
+        pin(keys, to: card, .leading, 12)
+        pin(keys, to: card, .top, 12)
+        pin(keys, to: card, .bottom, -12)
 
         help.textColor = .secondaryLabelColor
         help.font = .systemFont(ofSize: 12)
-        help.isSelectable = false
+        help.lineBreakMode = .byWordWrapping
         help.preferredMaxLayoutWidth = width
-        help.widthAnchor.constraint(equalToConstant: width).isActive = true
+        size(help, .width, width)
         let line = NSBox()
         line.boxType = .separator
-        line.widthAnchor.constraint(equalToConstant: width).isActive = true
-        let silence = NSButton(title: "Release notes", target: model, action: #selector(Bridge.silence))
-        let quit = NSButton(title: "Quit Keytar", target: NSApp, action: #selector(NSApplication.terminate(_:)))
+        size(line, .width, width)
+        let silence = Panel.button("Release notes", target: model, action: #selector(Bridge.silence))
+        let quit = Panel.button("Quit Keytar", target: NSApp, action: #selector(NSApplication.terminate(_:)))
         quit.keyEquivalent = "q"
         quit.keyEquivalentModifierMask = .command
 

@@ -8,7 +8,7 @@ One universal app covers both kinds of Mac:
 
 | Mac | Oldest macOS |
 |---|---|
-| Intel | 10.12 Sierra |
+| Intel | 10.10 Yosemite |
 | Apple silicon | 11 Big Sur |
 
 It has been run on macOS 27 only, on Apple silicon and with the Intel version under Rosetta. Older versions are targeted but untested, so reports are welcome.

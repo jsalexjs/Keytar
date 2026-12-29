@@ -9,7 +9,7 @@ final class Output {
 
     func start(name: String = Output.name) -> OSStatus {
         stop()
-        let result = MIDIClientCreateWithBlock("Keytar" as CFString, &client, nil)
+        let result = MIDIClientCreate("Keytar" as CFString, nil, nil, &client)
         guard result == 0 else { return result }
         return MIDISourceCreate(client, name as CFString, &source)
     }

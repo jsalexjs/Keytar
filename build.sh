@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds one Keytar.app for Intel (macOS 10.12 and newer) and Apple silicon (macOS 11 and newer).
+# Builds one Keytar.app for Intel (macOS 10.10 and newer) and Apple silicon (macOS 11 and newer).
 set -eu
 cd "$(dirname "$0")"
 app="${1:-build}/Keytar.app"
@@ -19,7 +19,7 @@ compile() { # architecture, oldest macOS
         -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
         Sources/*.swift -o "$work/$1"
 }
-compile x86_64 10.12 & intel=$!
+compile x86_64 10.10 & intel=$!
 compile arm64 11.0 & silicon=$!
 wait $intel
 wait $silicon
