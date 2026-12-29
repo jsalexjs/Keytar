@@ -3,7 +3,7 @@ import CoreMIDI
 
 var decoder = Decoder()
 var report = [UInt8](repeating: 0, count: 27)
-@MainActor func read() -> [Note] { report.withUnsafeBufferPointer { decoder.read($0) } }
+func read() -> [Note] { report.withUnsafeBufferPointer { decoder.read($0) } }
 for i in 0..<25 {
     report[8] = 120
     report[5+i/8] |= 128 >> (i%8)
@@ -62,35 +62,50 @@ if CommandLine.arguments.contains("--loopback") {
     precondition(output.start(name: "Keytar verification") == 0)
     var listener = MIDIClientRef()
     var port = MIDIPortRef()
-    let bent = DispatchSemaphore(value: 0)
-    let centered = DispatchSemaphore(value: 0)
-    let received = DispatchSemaphore(value: 0)
+    let lock = NSLock()
+    var heard = [UInt8]()
     precondition(MIDIClientCreateWithBlock("Listener" as CFString, &listener, nil) == 0)
-    let result = MIDIInputPortCreateWithProtocol(listener, "Check" as CFString, ._1_0, &port) { @Sendable list, _ in
-        let packet = list.pointee.packet
-        if packet.words.0 == 0x20E07F7F { bent.signal() }
-        if packet.words.0 == 0x20E00040 { centered.signal() }
-        if packet.wordCount == 2 && packet.words.0 == 0x20904878 && packet.words.1 == 0x20804800 {
-            received.signal()
-        }
+    let result = MIDIInputPortCreateWithBlock(listener, "Check" as CFString, &port) { list, _ in
+        // The test sends one packet at a time.
+        var packet = list.pointee.packet
+        let count = Int(packet.length)
+        lock.lock()
+        withUnsafeBytes(of: &packet.data) { heard += $0.prefix(count) }
+        lock.unlock()
     }
     precondition(result == 0)
     precondition(MIDIPortConnectSource(port, output.source, nil) == 0)
+    func expect(_ bytes: [UInt8]) {
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            lock.lock()
+            let now = heard
+            if now.count >= bytes.count { heard = [] }
+            lock.unlock()
+            if now.count >= bytes.count { precondition(now == bytes, "\(now)"); return }
+            usleep(5000)
+        }
+        preconditionFailure("No MIDI received")
+    }
     decoder = Decoder()
     report[8] = 248
     let on = read()
     report[8] = 0
     let off = read()
     precondition(output.send(on + off) == 0)
-    precondition(received.wait(timeout: .now() + 3) == .success)
+    expect([0x90, 72, 120, 0x80, 72, 0])
     report[15] = 115
     _ = read()
     precondition(output.send([], bend: decoder.bend) == 0)
-    let didBend = bent.wait(timeout: .now() + 2)
+    expect([0xE0, 127, 127])
     report[15] = 0
     _ = read()
     precondition(output.send([], bend: decoder.bend) == 0)
-    precondition(centered.wait(timeout: .now() + 2) == .success && didBend == .success)
+    expect([0xE0, 0, 64])
+    // Largest possible message: every key released and struck again with a bend.
+    let many = (0..<25).map { Note(pitch: 48 + $0, velocity: 0) } + (0..<25).map { Note(pitch: 60 + $0, velocity: 99) }
+    precondition(output.send(many, bend: 0) == 0)
+    expect([0xE0, 0, 0] + many.flatMap { $0.bytes })
     MIDIClientDispose(listener)
     output.stop()
     print("CoreMIDI loopback passed")

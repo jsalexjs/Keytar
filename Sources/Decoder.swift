@@ -1,11 +1,10 @@
-// Wii Rock Band 3, 1BAD:3330. See README for report layout references.
+// USB receiver 1BAD:3330, 27-byte reports. See README for report layout references.
 struct Note: Equatable {
     let pitch: Int
     let velocity: Int // Zero denotes release.
 
-    var word: UInt32 {
-        let status: UInt32 = velocity == 0 ? 0x20800000 : 0x20900000
-        return status | UInt32(pitch << 8) | UInt32(velocity)
+    var bytes: [UInt8] {
+        return [velocity == 0 ? 0x80 : 0x90, UInt8(pitch), UInt8(velocity)]
     }
 }
 

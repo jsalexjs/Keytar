@@ -1,34 +1,36 @@
 import CoreMIDI
 import Foundation
 
+// Uses the original CoreMIDI packet calls, which work on every supported macOS version.
 final class Output {
+    static let name = "Keytar"
     private var client = MIDIClientRef()
     private(set) var source = MIDIEndpointRef()
 
-    func start(name: String = "Keytar MIDI Source") -> OSStatus {
+    func start(name: String = Output.name) -> OSStatus {
         stop()
         let result = MIDIClientCreateWithBlock("Keytar" as CFString, &client, nil)
         guard result == 0 else { return result }
-        return MIDISourceCreateWithProtocol(client, name as CFString, ._1_0, &source)
+        return MIDISourceCreate(client, name as CFString, &source)
     }
 
     func send(_ notes: [Note], bend: Int? = nil) -> OSStatus {
         guard bend != nil || !notes.isEmpty else { return 0 }
         guard source != 0 else { return kMIDIUnknownEndpoint }
-        var list = MIDIEventList()
-        return withUnsafeMutablePointer(to: &list) { pointer in
-            let packet = MIDIEventListInit(pointer, ._1_0)
-            var words = [UInt32]()
-            if let bend {
-                // MIDI 1.0 pitch bend sends the low seven bits first.
-                words.append(0x20E00000 | UInt32((bend & 127) << 8) | UInt32(bend >> 7))
-            }
-            words += notes.map(\.word)
-            guard words.count <= 64 else { return kMIDIMessageSendErr }
-            _ = MIDIEventListAdd(pointer, MemoryLayout<MIDIEventList>.size,
-                                   packet, mach_absolute_time(), words.count, words)
-            return MIDIReceivedEventList(source, pointer)
+        var bytes = [UInt8]()
+        if let bend = bend {
+            // Pitch bend sends the low seven bits first.
+            bytes += [0xE0, UInt8(bend & 127), UInt8(bend >> 7)]
         }
+        for note in notes { bytes += note.bytes }
+        // One MIDIPacketList holds a single packet of up to 256 bytes. 25 keys need at most 153.
+        guard bytes.count <= 256 else { return kMIDIMessageSendErr }
+        var list = MIDIPacketList()
+        let packet = MIDIPacketListInit(&list)
+        _ = MIDIPacketListAdd(&list, MemoryLayout<MIDIPacketList>.size, packet,
+                              mach_absolute_time(), bytes.count, bytes)
+        guard list.numPackets == 1 else { return kMIDIMessageSendErr }
+        return MIDIReceived(source, &list)
     }
 
     func stop() {
